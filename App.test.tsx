@@ -4,7 +4,8 @@ import { sizeUnits, speedUnits } from "./src/state/prefs";
 import { parseServerList, validatePin } from "./src/state/servers";
 import { deriveKey, fromB64, unseal } from "./src/state/vaultCrypto";
 import { connectionProblem, isTailscaleHost, normalizeServerUrl, plainHttpRisk } from "./src/api/client";
-import { countryCode, countryRows, profileName, type CountryUsage } from "./src/api/analytics";
+import { countryCode, countryRows, profileName, withLocalMatches, type CountryUsage, type TopUser } from "./src/api/analytics";
+import { filesMissing } from "./src/api/spires";
 import { type AuditEvent, targetOf } from "./src/api/audit";
 import { ago, dateOf, dayOf } from "./src/components/analyticsUi";
 import { splitCategory } from "./src/api/manage";
@@ -3554,18 +3555,96 @@ test("a purge AMP accepted but couldn't carry out says why, and an older error i
     () => (purged && ++looks > 1 ? "The shard's files could not be deleted." : "An old crash."),
   );
   await app.waitFor("text:Deleting forever…");
-  await app.waitFor("text:Not deleted: The shard's files could not be deleted.", { timeout: 10_000 });
-  expect(app.texts()).not.toContain("Not deleted: An old crash.");
+  await app.waitFor("text:AMP reported a problem: The shard's files could not be deleted. Its files may already be removed.", { timeout: 10_000 });
+  expect(app.texts()).not.toContain("AMP reported a problem: An old crash. Its files may already be removed.");
   expect(app.texts()).toContain("Scrap");
 });
 
 test("a purge AMP refuses says why on its row, and can be tried again", async () => {
   let calls = 0;
   const app = await openDeleted(() => (calls++, { status: 409, body: { detail: "An unexpected error occurred on the spire." } }), () => null);
-  await app.waitFor("text:Not deleted: An unexpected error occurred on the spire.");
+  await app.waitFor("text:AMP reported a problem: An unexpected error occurred on the spire. Its files may already be removed.");
   expect(app.texts()).not.toContain("Unreachable"); // the server is fine
   await app.press("more-deleted-Scrap");
   await app.press("menu-purge");
   await app.press("confirm-purge");
   await app.waitUntil(() => calls === 2);
+});
+
+test("player search also looks through the names on screen, without listing anyone twice", () => {
+  const top = (userKey: string) => ({ userKey, displayName: null }) as TopUser;
+  const names: Record<string, string> = { k1: "BendaBomb", k2: "Dread" };
+  const nameOf = (u: TopUser) => names[u.userKey] ?? null;
+  const found = withLocalMatches([], "benda", [top("k1"), top("k2"), top("k3")], nameOf);
+  expect(found.map((u) => u.userKey)).toEqual(["k1"]);
+  expect(withLocalMatches(found, "benda", [top("k1")], nameOf).length).toBe(1);
+});
+
+test("a player AMP's search doesn't know by their Steam name is still found", async () => {
+  const app = await openAnalytics((body, url) => {
+    if (url.includes("/api/Analytics/users")) body.users = [];
+    for (const u of body.topUsers ?? []) u.displayName = null;
+  });
+  await app.waitFor("text:Steve");
+  await app.type("player-search", "stev");
+  await app.waitFor("text:Played in this period");
+  expect(app.texts()).toContain("Steve");
+  expect(app.texts()).not.toContain("No players match.");
+});
+
+test("a deleted instance's files count as missing only by a scan that could have seen them", () => {
+  const shard = { id: "c3", datastoreId: "ds1", workingDirName: "terraria-c3", deleted: true, deletedAt: "2026-11-11T00:00:00Z" };
+  const report = (scannedAt: string, shards: unknown[] = [], datastoreId = "ds1") =>
+    ({ spireId: "sp1", scannedAt, datastores: [{ datastoreId, shards }] }) as unknown as Parameters<typeof filesMissing>[0];
+  const later = "2026-11-12T00:00:00Z";
+  expect(filesMissing(report(later), shard)).toBe(true);
+  expect(filesMissing(report(later, [{ shardId: "c3", name: "x" }]), shard)).toBe(false);
+  expect(filesMissing(report(later, [{ shardId: "", name: "terraria-c3" }]), shard)).toBe(false);
+  expect(filesMissing(report("2026-11-10T00:00:00Z"), shard)).toBe(false); // an older scan
+  expect(filesMissing(report(later, [], "other"), shard)).toBe(false); // its datastore wasn't scanned
+  expect(filesMissing(null, shard)).toBe(false);
+});
+
+test("restoring an instance whose files are gone says so first", async () => {
+  const calls: string[] = [];
+  const app = await openSignedIn({
+    network: {
+      [`POST ${SERVER}/api/Auth/renew`]: { body: { token: "tok-1", expiration: "2099-01-02T00:00:00Z" } },
+      [`POST ${SERVER}/api/Shards/c3/restore`]: () => (calls.push("restore"), { status: 200 }),
+      [`GET ${SERVER}/api/Spires/sp1/usage`]: { body: { spireId: "sp1", scannedAt: "2026-11-12T00:00:00Z", datastores: [{ datastoreId: "ds1", shards: [] }] } },
+      [`GET ${SERVER}/api/Shards?includeDeleted=true`]: {
+        body: [{ id: "c3", displayName: "Scrap", spireId: "sp1", datastoreId: "ds1", workingDirName: "terraria-c3", deleted: true, deletedAt: "2026-11-11T00:00:00Z" }],
+      },
+      [`GET ${SERVER}/assets/app-icons/*`]: { status: 404 },
+    },
+  });
+  await app.press("server-Home Lab");
+  await app.waitFor("recently-deleted");
+  await app.press("recently-deleted");
+  await app.waitFor("text:Its files are gone; only AMP's record is left.");
+  await app.press("more-deleted-Scrap");
+  await app.press("menu-restore");
+  await app.waitFor("text:Restore Scrap?");
+  expect(calls).toEqual([]);
+  await app.press("confirm-restore-anyway");
+  await app.waitUntil(() => calls.length === 1);
+});
+
+test("the overview names a deleted instance in its recent activity", async () => {
+  const app = await openSignedIn({
+    network: {
+      [`POST ${SERVER}/api/Auth/renew`]: { body: { token: "tok-1", expiration: "2099-01-02T00:00:00Z" } },
+      [`GET ${SERVER}/api/Audit/*`]: {
+        body: { items: [{ correlationId: "c1", root: { ...auditEvent("e1", "ShardPurgeRequested"), targetType: "Shard", targetId: "c3c3c3c3-0000-4000-8000-000000000003" }, eventCount: 1, startedAt: "2026-11-15T03:10:00Z", endedAt: "", maxSeverity: 0, rootMissing: false }], totalCount: 1 },
+      },
+      [`GET ${SERVER}/api/Spires*`]: { body: [] },
+      [`GET ${SERVER}/api/Shards?includeDeleted=true`]: { body: [{ id: "c3c3c3c3-0000-4000-8000-000000000003", displayName: "Scrap", deleted: true, deletedAt: "2026-11-11T00:00:00Z" }] },
+      [`GET ${SERVER}/assets/*`]: { status: 404 },
+    },
+  });
+  await app.press("server-Home Lab");
+  await app.waitFor("main-menu");
+  await app.press("main-menu");
+  await app.press("nav-overview");
+  await app.waitUntil(() => app.texts().some((t) => t.includes("Scrap")));
 });

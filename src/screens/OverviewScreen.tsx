@@ -30,7 +30,8 @@ export function OverviewScreen(props: { serverId: string }) {
   const activity = signal<AuditRootItem[] | null>(null);
   const activityError = signal<string | null>(null);
   const text = signal<Record<string, string>>({});
-  const shardNames = () => Object.fromEntries((shards() ?? []).map((s) => [s.id, s.displayName || s.name || s.id]));
+  /** Deleted instances too: recent activity still names them. */
+  const shardNames = signal<Record<string, string>>({});
   const error = signal<string | null>(null);
   const refreshing = signal(false);
 
@@ -41,10 +42,11 @@ export function OverviewScreen(props: { serverId: string }) {
     const mine = ++loadSeq;
     try {
       const client = clientFor(props.serverId);
-      const [listed, machines] = await Promise.all([listShards(client), listSpires(client).catch(() => spires())]);
+      const [listed, machines] = await Promise.all([listShards(client, true), listSpires(client).catch(() => spires())]);
       if (mine !== loadSeq) return; // a newer load started: its answer wins
       const all = listed.filter((s) => !s.deleted);
       shards.set(all);
+      shardNames.set(Object.fromEntries(listed.map((s) => [s.id, s.displayName || s.name || s.id])));
       spires.set(machines);
       error.set(null);
 

@@ -1,3 +1,4 @@
+import type { DeployedShard } from "./types";
 import type { AmpClient } from "./client";
 import type { SpireDefinition } from "./manage";
 
@@ -92,6 +93,18 @@ export function getSpireDatastores(client: AmpClient, id: string): Promise<Spire
 export async function getSpireUsage(client: AmpClient, id: string): Promise<DatastoreUsageReport | null> {
   const report = await client.request<DatastoreUsageReport | undefined>(`/api/Spires/${encodeURIComponent(id)}/usage`);
   return report && typeof report === "object" ? report : null;
+}
+
+/**
+ * Whether a deleted instance's files are gone, by a disk scan made after it was deleted. False
+ * when that can't be told (no scan, an older one, or one without its datastore).
+ */
+export function filesMissing(report: DatastoreUsageReport | null, shard: DeployedShard): boolean {
+  if (!report || !Array.isArray(report.datastores) || !shard.deletedAt || !shard.datastoreId) return false;
+  if (!(Date.parse(report.scannedAt) > Date.parse(shard.deletedAt))) return false;
+  if (!report.datastores.some((d) => d.datastoreId === shard.datastoreId)) return false;
+  const dir = shard.workingDirName || shard.name;
+  return !report.datastores.some((d) => (d.shards ?? []).some((x) => x.shardId === shard.id || (!!dir && x.name === dir)));
 }
 
 /** "Cgnat" → "Carrier-grade NAT" etc.; enums can come as numbers, which say nothing, so they're dropped. */

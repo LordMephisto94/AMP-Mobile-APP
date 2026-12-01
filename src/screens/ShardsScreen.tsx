@@ -11,6 +11,7 @@ import {
   type ShardPowerAction,
   shardPower,
 } from "../api/shards";
+import { filesMissing, getSpireUsage } from "../api/spires";
 import { type DeployedShard, type ShardState, stateLabel, stateTone } from "../api/types";
 import { AmpBanner, StatusBadge, toneStatus } from "../components/AmpBanner";
 import { Screen } from "../components/backdrop";
@@ -33,6 +34,8 @@ const LIST_REFRESH_MS = 60_000;
 /** After a purge is accepted: the waits between looks at whether it happened. */
 const PURGE_LOOKS_MS = [1_000, 2_000, 4_000, 8_000, 15_000];
 
+const purgeProblem = (message: string) => `AMP reported a problem: ${message.trim().replace(/\.+$/, "")}. Its files may already be removed.`;
+
 /** The instances (shards) on one server, as the panel shows them: artwork, state, CPU and RAM. */
 export function ShardsScreen(props: { serverId: string }) {
   const server = serverById(props.serverId);
@@ -43,6 +46,9 @@ export function ShardsScreen(props: { serverId: string }) {
   /** Purges under way, and why one failed, by shard id. */
   const purging = signal<Record<string, boolean>>({});
   const deletedErrors = signal<Record<string, string>>({});
+  /** Purges that may have removed files before failing, and instances whose files are gone. */
+  const purgeUnsure = signal<Record<string, boolean>>({});
+  const filesGone = signal<Record<string, boolean>>({});
   const setDeletedError = (id: string, message: string) => deletedErrors.set({ ...deletedErrors(), [id]: message });
   const states = signal<Record<string, ShardState>>({});
   /** Where players connect, by shard id. */
@@ -97,9 +103,23 @@ export function ShardsScreen(props: { serverId: string }) {
   poll(load, LIST_REFRESH_MS, onTop);
 
   const restore = async (shard: DeployedShard) => {
+    if (working()) return;
     working.set(shard.id);
     setDeletedError(shard.id, "");
     try {
+      const gone = await missing(shard);
+      if (gone || purgeUnsure()[shard.id]) {
+        const choice = await confirm({
+          title: `Restore ${shard.displayName || shard.name || shard.id}?`,
+          message: gone
+            ? "AMP's last disk scan found none of its files. Restoring brings back an instance without its game files or saves."
+            : "A permanent delete was tried and failed, so some or all of its files may already be gone.",
+          icon: "warning",
+          tone: "danger",
+          actions: [{ id: "restore-anyway", label: "Restore anyway", tone: "danger" }],
+        });
+        if (choice !== "restore-anyway") return;
+      }
       await restoreShard(clientFor(props.serverId), shard.id);
       await load();
     } catch (e) {
@@ -125,6 +145,8 @@ export function ShardsScreen(props: { serverId: string }) {
       const client = clientFor(props.serverId);
       // What the state says now, so an old error isn't taken for this purge's.
       const before = await getShardState(client, shard.id).catch(() => null);
+      // From here until AMP says otherwise, some of the files may be gone.
+      purgeUnsure.set({ ...purgeUnsure(), [shard.id]: true });
       await purgeShard(client, shard.id);
       // Accepted isn't done: the machine deletes the files next, and a failure there keeps
       // the instance. Follow it until it's gone, says why not, or takes too long.
@@ -135,7 +157,7 @@ export function ShardsScreen(props: { serverId: string }) {
         if (!deleted().some((d) => d.id === shard.id)) return;
         const now = await getShardState(client, shard.id).catch(() => null);
         if (now?.lastErrorMessage && now.lastErrorMessage !== before?.lastErrorMessage) {
-          setDeletedError(shard.id, `Not deleted: ${now.lastErrorMessage}`);
+          setDeletedError(shard.id, purgeProblem(now.lastErrorMessage));
           return;
         }
       }
@@ -145,9 +167,34 @@ export function ShardsScreen(props: { serverId: string }) {
         await sessionRejected(props.serverId);
         return;
       }
-      setDeletedError(shard.id, e instanceof AmpError && e.status === 403 ? "Your account isn't allowed to delete instances." : `Not deleted: ${(e as Error).message}`);
+      // Refused before anything was touched; any other failure may have come part-way.
+      const refused = e instanceof AmpError && [400, 403, 404].includes(e.status);
+      if (refused) purgeUnsure.set({ ...purgeUnsure(), [shard.id]: false });
+      setDeletedError(
+        shard.id,
+        e instanceof AmpError && e.status === 403
+          ? "Your account isn't allowed to delete instances."
+          : refused
+            ? `Not deleted: ${(e as Error).message}`
+            : purgeProblem((e as Error).message),
+      );
     } finally {
       purging.set({ ...purging(), [shard.id]: false });
+    }
+  };
+
+  /** Whether a deleted instance's files are gone from its machine; false when that can't be told. */
+  const missing = async (shard: DeployedShard) => {
+    if (!shard.spireId) return false;
+    const report = await getSpireUsage(clientFor(props.serverId), shard.spireId).catch(() => null);
+    return filesMissing(report, shard);
+  };
+
+  const toggleDeleted = () => {
+    showDeleted.set(!showDeleted());
+    if (!showDeleted()) return;
+    for (const shard of deleted()) {
+      missing(shard).then((gone) => filesGone.set({ ...filesGone(), [shard.id]: gone })).catch(() => {});
     }
   };
 
@@ -233,7 +280,7 @@ export function ShardsScreen(props: { serverId: string }) {
               <View
                 role="button"
                 testID="recently-deleted"
-                onPress={() => showDeleted.set(!showDeleted())}
+                onPress={toggleDeleted}
                 class="flex-row items-center gap-3 px-4 py-3 active:bg-accent"
               >
                 <Text class="flex-1 text-sm font-semibold text-muted-foreground">Recently deleted</Text>
@@ -249,6 +296,7 @@ export function ShardsScreen(props: { serverId: string }) {
                           shard={d()}
                           busy={working() === d().id ? "Working…" : purging()[d().id] ? "Deleting forever…" : null}
                           error={deletedErrors()[d().id]}
+                          filesGone={!!filesGone()[d().id]}
                           onRestore={() => restore(d())}
                           onPurge={() => purge(d())}
                         />
@@ -405,7 +453,7 @@ function MeterRow(props: { label: string; value: string; fraction: number; barCl
 }
 
 /** A deleted instance: its name and when, with Restore / Delete forever in its dropdown. */
-function DeletedRow(props: { shard: DeployedShard; busy: string | null; error?: string; onRestore: () => void; onPurge: () => void }) {
+function DeletedRow(props: { shard: DeployedShard; busy: string | null; error?: string; filesGone: boolean; onRestore: () => void; onPurge: () => void }) {
   const open = signal(false);
   const name = () => props.shard.displayName || props.shard.name || props.shard.id;
   return (
@@ -416,6 +464,9 @@ function DeletedRow(props: { shard: DeployedShard; busy: string | null; error?: 
         <Text class="text-xs text-muted-foreground">
           {props.busy ? props.busy : props.shard.deletedAt ? `Deleted ${dateOf(new Date(props.shard.deletedAt))}` : "Deleted"}
         </Text>
+        <If when={props.filesGone && !props.busy}>
+          <Text class="text-xs text-warning">Its files are gone; only AMP's record is left.</Text>
+        </If>
         <If when={props.busy ? null : props.error}>{(m) => <Text class="text-xs text-destructive">{m()}</Text>}</If>
       </View>
       <Dropdown

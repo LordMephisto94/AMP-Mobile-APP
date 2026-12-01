@@ -187,6 +187,19 @@ export function profileName(profiles: ProfilesAnswer | null, userKey: string): s
   return profiles?.steam?.[userKey]?.personaName || profiles?.minecraft?.[userKey]?.name || null;
 }
 
+/**
+ * A search's results with the players already on screen whose name matches added: AMP's own
+ * search doesn't know Steam names, only the names games gave it.
+ */
+export function withLocalMatches(found: UserMatch[], q: string, top: TopUser[], nameOf: (u: TopUser) => string | null): UserMatch[] {
+  const wanted = q.trim().toLowerCase();
+  const known = new Set(found.map((u) => u.userKey));
+  const local = top
+    .filter((u) => !known.has(u.userKey) && (nameOf(u) ?? "").toLowerCase().includes(wanted))
+    .map((u) => ({ userKey: u.userKey, displayName: nameOf(u), userId: null, idKind: "", shards: [], lastSeen: "" }));
+  return [...found, ...local];
+}
+
 export interface Period {
   from: Date;
   to: Date;

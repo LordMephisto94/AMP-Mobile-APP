@@ -15,6 +15,7 @@ import {
   searchUsers,
   type SessionSummary,
   type UserMatch,
+  withLocalMatches,
 } from "../api/analytics";
 import { AmpError } from "../api/client";
 import {
@@ -151,7 +152,12 @@ export function AnalyticsScreen(props: { serverId: string; shardId?: string; tit
   const steamHash = (key: string) => profiles()?.steam?.[key]?.avatarHash ?? null;
   // The profile's name first, as on the player's own page.
   const topName = (u: TopUser) => profileName(profiles(), u.userKey) ?? u.displayName;
-  const matchName = (u: UserMatch) => profileName(matchProfiles(), u.userKey) ?? u.displayName;
+  const matchProfile = (key: string) => (profileName(matchProfiles(), key) ? matchProfiles() : profiles());
+  const matchName = (u: UserMatch) => profileName(matchProfile(u.userKey), u.userKey) ?? u.displayName;
+  const results = () => {
+    const found = matches();
+    return found && withLocalMatches(found, query(), s()?.topUsers ?? [], topName);
+  };
   const ruleText = () => {
     const r = s()?.rule;
     return r ? `${num(r.visits)}+ visits in ${num(r.days)} days` : undefined;
@@ -271,7 +277,7 @@ export function AnalyticsScreen(props: { serverId: string; shardId?: string; tit
                     />
                   </View>
                   <If
-                    when={matches()}
+                    when={results()}
                     else={
                       <>
                         <If when={s()!.topUsers.length === 0}>
@@ -321,10 +327,10 @@ export function AnalyticsScreen(props: { serverId: string; shardId?: string; tit
                               onPress={() => openPlayer(u().userKey, matchName(u()))}
                               class="flex-row items-center gap-3 rounded-lg py-1 active:bg-accent"
                             >
-                              <Avatar client={client()} hash={matchProfiles()?.steam?.[u().userKey]?.avatarHash} name={matchName(u()) ?? "?"} />
+                              <Avatar client={client()} hash={matchProfile(u().userKey)?.steam?.[u().userKey]?.avatarHash} name={matchName(u()) ?? "?"} />
                               <View class="flex-1">
                                 <PrivText class="line-clamp-1 text-sm font-semibold text-card-foreground" text={priv(matchName(u()) ?? u().userId ?? "Unnamed player")} />
-                                <Text class="text-xs text-muted-foreground">{`Last seen ${ago(u().lastSeen)}`}</Text>
+                                <Text class="text-xs text-muted-foreground">{u().lastSeen ? `Last seen ${ago(u().lastSeen)}` : "Played in this period"}</Text>
                               </View>
                               <Icon name="chevron-right" size={18} tone="muted" />
                             </View>
