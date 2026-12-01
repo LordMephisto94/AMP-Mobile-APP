@@ -132,7 +132,7 @@ function ServerCard(props: { server: SavedServer }) {
   const remove = async () => {
     const choice = await confirm({
       title: `Remove ${props.server.name}?`,
-      message: "It's removed from this phone and signed out. Nothing on the server changes; you can add it again any time.",
+      message: "It's removed from this device and signed out. Nothing on the server changes; you can add it again any time.",
       icon: "trash" as const,
       tone: "danger",
       actions: [{ id: "remove", label: "Remove", tone: "danger" }],

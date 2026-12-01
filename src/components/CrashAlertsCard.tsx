@@ -33,7 +33,7 @@ export function CrashAlertsCard() {
     if (permission !== "granted") {
       const choice = await confirm({
         title: "Notifications are off",
-        message: "AMP Mobile isn't allowed to show notifications. Turn them on in the phone's settings, then come back.",
+        message: "AMP Mobile isn't allowed to show notifications. Turn them on in the device's settings, then come back.",
         icon: "bell",
         actions: [{ id: "settings", label: "Open settings", tone: "primary" }],
       });
@@ -44,7 +44,7 @@ export function CrashAlertsCard() {
       const choice = await confirm({
         title: "Turn on crash alerts?",
         message:
-          "To check while the app is closed, this phone keeps a copy of the server's sign-in that works without your PIN, sealed by its secure hardware. It's used only to read instance states and the activity log, about every 15 minutes (longer when the phone is idle). Signing out ends it.",
+          "To check while the app is closed, this device keeps a copy of the server's sign-in that works without your PIN, sealed by its secure hardware. It's used only to read instance states and the activity log, about every 15 minutes (longer when the device is idle). Signing out ends it.",
         icon: "bell",
         actions: [{ id: "on", label: "Turn on", tone: "primary" }],
       });
@@ -108,7 +108,7 @@ export function CrashAlertsCard() {
         <If when={crashWatch().permission === "denied"}>
           <View class="flex-row items-center gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2.5">
             <Icon name="warning" size={16} tone="warning" />
-            <Text class="flex-1 text-xs text-warning">Notifications are off for AMP Mobile in the phone's settings.</Text>
+            <Text class="flex-1 text-xs text-warning">Notifications are off for AMP Mobile in the device's settings.</Text>
             <Text role="button" testID="crash-alerts-settings" onPress={() => openAlertSettings()} class="text-xs font-semibold text-primary">
               Settings
             </Text>
@@ -158,8 +158,8 @@ export function CrashAlertsCard() {
             </View>
             <Text class="text-xs text-muted-foreground">
               {crashWatch().fastMinutes === 0
-                ? "About every 15 minutes, as Android allows for background work; longer while the phone sits idle."
-                : `Every ${crashWatch().fastMinutes === 1 ? "minute" : `${crashWatch().fastMinutes} minutes`} while the phone is in use, with a "Watching for crashes" notification Android requires (you can hide it in the phone's notification settings). Uses more battery and data. After the phone has sat idle a long while, Android may space the checks out.`}
+                ? "About every 15 minutes, as Android allows for background work; longer while the device sits idle."
+                : `Every ${crashWatch().fastMinutes === 1 ? "minute" : `${crashWatch().fastMinutes} minutes`} while the device is in use, with a "Watching for crashes" notification Android requires (you can hide it in the device's notification settings). Uses more battery and data. After the device has sat idle a long while, Android may space the checks out.`}
             </Text>
           </View>
         </If>

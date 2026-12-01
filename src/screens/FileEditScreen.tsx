@@ -137,7 +137,7 @@ export function FileEditScreen(props: { serverId: string; id: string; path: stri
           <Text class="px-4 pt-3 text-xs text-warning">AMP writes some values in this file from the instance's settings; edits to those may be replaced.</Text>
         </If>
         <If when={tooBig()}>
-          <Text class="px-4 pt-3 text-xs text-warning">This file is too large to edit on a phone; it's shown read-only.</Text>
+          <Text class="px-4 pt-3 text-xs text-warning">This file is too large to edit on this device; it's shown read-only.</Text>
         </If>
         <If when={restored() && dirty()}>
           <Text testID="draft-restored" class="px-4 pt-3 text-xs text-warning">Your unsaved changes were kept while the app was locked. Save or go back to discard them.</Text>

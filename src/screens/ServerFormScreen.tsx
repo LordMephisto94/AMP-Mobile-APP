@@ -69,7 +69,7 @@ export function ServerFormScreen(props: { serverId?: string }) {
         title: "Send your login unencrypted?",
         message:
           exposure === "tailnet"
-            ? "This is a Tailscale name over plain HTTP. It's encrypted only while this phone is connected to your tailnet: if it isn't, the name can be looked up on the internet and your password and session token would cross it unencrypted. Check Tailscale is on, or use the server's 100.x address or Tailscale HTTPS."
+            ? "This is a Tailscale name over plain HTTP. It's encrypted only while this device is connected to your tailnet: if it isn't, the name can be looked up on the internet and your password and session token would cross it unencrypted. Check Tailscale is on, or use the server's 100.x address or Tailscale HTTPS."
             : "This address uses plain HTTP. Your password and session token will cross your network unencrypted: any device on it (or whoever runs it) could read them and take over your panel. Use https:// when you can.",
         icon: "warning",
         tone: "danger",
@@ -166,7 +166,7 @@ export function ServerFormScreen(props: { serverId?: string }) {
                 keyboardType="url"
                 hint={
                   plainTailscale()
-                    ? "Plain HTTP over Tailscale: Tailscale encrypts the connection end to end. Your phone must be on the same tailnet."
+                    ? "Plain HTTP over Tailscale: Tailscale encrypts the connection end to end. Your device must be on the same tailnet."
                     : "https:// is added if you leave it out."
                 }
               />
@@ -214,7 +214,7 @@ export function ServerFormScreen(props: { serverId?: string }) {
                 </View>
                 <Text class="text-sm leading-5 text-card-foreground">
                   {level() === "tailnet"
-                    ? "This Tailscale name uses plain HTTP. It's encrypted only while this phone is connected to your tailnet; if it isn't, the name can resolve on the internet and your login would cross it unencrypted. A 100.x Tailscale address or Tailscale HTTPS avoids this."
+                    ? "This Tailscale name uses plain HTTP. It's encrypted only while this device is connected to your tailnet; if it isn't, the name can resolve on the internet and your login would cross it unencrypted. A 100.x Tailscale address or Tailscale HTTPS avoids this."
                     : level() === "public"
                     ? "This address is on the internet and uses plain HTTP. Your password and session token will travel unencrypted: anyone along the way (a public Wi-Fi, its owner, an internet provider) could read them and take over your panel, which can run commands on your server."
                     : "This address uses plain HTTP on your local network. Your password and session token will cross it unencrypted: any device on the network could read them."}

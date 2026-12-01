@@ -365,7 +365,7 @@ export function serverListText(): string {
 
 /** Reads a server list written by `serverListText`: only addresses the app accepts are kept, 50 at most. */
 export function parseServerList(text: string): { entries: ServerListEntry[]; error?: string } {
-  const notAList = "The clipboard doesn't hold a server list. Use Copy list on the other phone.";
+  const notAList = "The clipboard doesn't hold a server list. Use Copy list on the other device.";
   let data: unknown;
   try {
     data = JSON.parse(text);
@@ -661,7 +661,7 @@ export function biometricUnlock(): Promise<{ result: "ok" | "cancelled" | "faile
         // A fingerprint or face was added to the phone (or the key is gone): that voids the
         // key for good. The PIN still opens the vault; the user turns this on again after.
         await dropBiometric(blob);
-        const notice = "Fingerprint unlock turned off because the phone's fingerprints or face changed. Enter your PIN, then turn it on again in Security.";
+        const notice = "Fingerprint unlock turned off because the device's fingerprints or face changed. Enter your PIN, then turn it on again in Security.";
         biometricNotice.set(notice);
         return { result: "failed" as const, message: notice };
       }
@@ -698,7 +698,7 @@ export async function biometricChoice(): Promise<"ready" | "notEnrolled" | "unav
  */
 export async function setBiometricUnlock(on: boolean): Promise<void> {
   const blob = vaultBlob;
-  if (!blob || blob.v !== 2 || locked() || !dataKeyRaw) throw new Error("Fingerprint unlock needs the saved sign-ins locked to this phone. Set a PIN first.");
+  if (!blob || blob.v !== 2 || locked() || !dataKeyRaw) throw new Error("Fingerprint unlock needs the saved sign-ins locked to this device. Set a PIN first.");
   if (!on) {
     if (blob.bioWrap) await dropBiometric(blob);
     biometricOn.set(false);
@@ -714,7 +714,7 @@ export async function setBiometricUnlock(on: boolean): Promise<void> {
     const why = String((e as Error)?.message ?? e);
     if (why.startsWith("cancel")) throw new Error("Not turned on.");
     if (why.startsWith("lockout")) throw new Error("Too many tries. Try again later.");
-    throw new Error("This phone couldn't turn fingerprint unlock on.");
+    throw new Error("This device couldn't turn fingerprint unlock on.");
   }
   // Locked, erased or re-keyed meanwhile: what was sealed belongs to a vault that's gone.
   // (A session saved meanwhile only replaced the sessions: the current vault takes it.)
@@ -738,7 +738,7 @@ export async function setBiometricUnlock(on: boolean): Promise<void> {
 function keyStoreFailure(e: unknown): never {
   const why = String((e as Error)?.message ?? e);
   if (why.startsWith("missing") || why.startsWith("invalid")) throw new Error(`device: ${why}`);
-  throw new Error("The phone's key store didn't answer. Try again.");
+  throw new Error("The device's key store didn't answer. Try again.");
 }
 
 /** The vault's key from the PIN, or null for a wrong PIN; throws "device: …" when the device's key is gone. */
@@ -838,7 +838,7 @@ async function dropQuickWrap(): Promise<void> {
 export async function setQuickUnlock(on: boolean): Promise<void> {
   if (on) {
     const blob = vaultBlob;
-    if (!blob || blob.v !== 2 || locked() || !dataKeyRaw) throw new Error("Quick unlock needs the saved sign-ins locked to this phone. Set a PIN first.");
+    if (!blob || blob.v !== 2 || locked() || !dataKeyRaw) throw new Error("Quick unlock needs the saved sign-ins locked to this device. Set a PIN first.");
     if (blob.bioWrap) throw new Error("Fingerprint unlock is on, and it replaces quick unlock.");
   }
   quickUnlockOn.set(on);
@@ -958,7 +958,7 @@ export function changePin(oldPin: string, newPin: string): Promise<boolean> {
     try {
       opened = await openWithPin(current, oldPin);
     } catch {
-      throw new Error("This phone's key for the saved sign-ins is gone. Remove the PIN and sign in again.");
+      throw new Error("This device's key for the saved sign-ins is gone. Remove the PIN and sign in again.");
     }
     if (!opened) {
       const result = await countWrongPin(lockout);

@@ -30,6 +30,9 @@ import { Icon } from "../components/Icon";
 /** How often the list refreshes while it is on screen. */
 const LIST_REFRESH_MS = 60_000;
 
+/** After a purge is accepted: the waits between looks at whether it happened. */
+const PURGE_LOOKS_MS = [1_000, 2_000, 4_000, 8_000, 15_000];
+
 /** The instances (shards) on one server, as the panel shows them: artwork, state, CPU and RAM. */
 export function ShardsScreen(props: { serverId: string }) {
   const server = serverById(props.serverId);
@@ -37,6 +40,10 @@ export function ShardsScreen(props: { serverId: string }) {
   const deleted = signal<DeployedShard[]>([]);
   const showDeleted = signal(false);
   const working = signal<string | null>(null);
+  /** Purges under way, and why one failed, by shard id. */
+  const purging = signal<Record<string, boolean>>({});
+  const deletedErrors = signal<Record<string, string>>({});
+  const setDeletedError = (id: string, message: string) => deletedErrors.set({ ...deletedErrors(), [id]: message });
   const states = signal<Record<string, ShardState>>({});
   /** Where players connect, by shard id. */
   const addresses = signal<Record<string, string>>({});
@@ -91,11 +98,12 @@ export function ShardsScreen(props: { serverId: string }) {
 
   const restore = async (shard: DeployedShard) => {
     working.set(shard.id);
+    setDeletedError(shard.id, "");
     try {
       await restoreShard(clientFor(props.serverId), shard.id);
       await load();
     } catch (e) {
-      error.set(e instanceof AmpError && e.status === 403 ? "Your account isn't allowed to restore instances." : (e as Error).message);
+      setDeletedError(shard.id, e instanceof AmpError && e.status === 403 ? "Your account isn't allowed to restore instances." : `Not restored: ${(e as Error).message}`);
     } finally {
       working.set(null);
     }
@@ -110,16 +118,36 @@ export function ShardsScreen(props: { serverId: string }) {
       tone: "danger",
       actions: [{ id: "purge", label: "Delete forever", tone: "danger" }],
     });
-    if (action !== "purge") return;
-    working.set(shard.id);
+    if (action !== "purge" || purging()[shard.id]) return;
+    purging.set({ ...purging(), [shard.id]: true });
+    setDeletedError(shard.id, "");
     try {
-      await purgeShard(clientFor(props.serverId), shard.id);
-      deleted.set(deleted().filter((d) => d.id !== shard.id));
-      await load();
+      const client = clientFor(props.serverId);
+      // What the state says now, so an old error isn't taken for this purge's.
+      const before = await getShardState(client, shard.id).catch(() => null);
+      await purgeShard(client, shard.id);
+      // Accepted isn't done: the machine deletes the files next, and a failure there keeps
+      // the instance. Follow it until it's gone, says why not, or takes too long.
+      for (const wait of PURGE_LOOKS_MS) {
+        await new Promise((done) => setTimeout(done, wait));
+        if (!onTop() || locked()) return;
+        await load();
+        if (!deleted().some((d) => d.id === shard.id)) return;
+        const now = await getShardState(client, shard.id).catch(() => null);
+        if (now?.lastErrorMessage && now.lastErrorMessage !== before?.lastErrorMessage) {
+          setDeletedError(shard.id, `Not deleted: ${now.lastErrorMessage}`);
+          return;
+        }
+      }
+      setDeletedError(shard.id, "AMP accepted this but hasn't removed it yet. If it stays, Activity says why.");
     } catch (e) {
-      error.set(e instanceof AmpError && e.status === 403 ? "Your account isn't allowed to delete instances." : (e as Error).message);
+      if (e instanceof AmpError && e.isUnauthorized) {
+        await sessionRejected(props.serverId);
+        return;
+      }
+      setDeletedError(shard.id, e instanceof AmpError && e.status === 403 ? "Your account isn't allowed to delete instances." : `Not deleted: ${(e as Error).message}`);
     } finally {
-      working.set(null);
+      purging.set({ ...purging(), [shard.id]: false });
     }
   };
 
@@ -219,7 +247,8 @@ export function ShardsScreen(props: { serverId: string }) {
                       <View>
                         <DeletedRow
                           shard={d()}
-                          busy={working() === d().id}
+                          busy={working() === d().id ? "Working…" : purging()[d().id] ? "Deleting forever…" : null}
+                          error={deletedErrors()[d().id]}
                           onRestore={() => restore(d())}
                           onPurge={() => purge(d())}
                         />
@@ -376,17 +405,18 @@ function MeterRow(props: { label: string; value: string; fraction: number; barCl
 }
 
 /** A deleted instance: its name and when, with Restore / Delete forever in its dropdown. */
-function DeletedRow(props: { shard: DeployedShard; busy: boolean; onRestore: () => void; onPurge: () => void }) {
+function DeletedRow(props: { shard: DeployedShard; busy: string | null; error?: string; onRestore: () => void; onPurge: () => void }) {
   const open = signal(false);
   const name = () => props.shard.displayName || props.shard.name || props.shard.id;
   return (
-    <View class="flex-row items-center gap-3 py-1.5" onLongPress={() => open.set(true)}>
+    <View class="flex-row items-center gap-3 py-1.5" onLongPress={() => open.set(!props.busy)}>
       <Icon name="trash" size={20} tone="muted" />
       <View class="flex-1">
         <Text class="text-base font-semibold text-card-foreground">{name()}</Text>
         <Text class="text-xs text-muted-foreground">
-          {props.busy ? "Working…" : props.shard.deletedAt ? `Deleted ${dateOf(new Date(props.shard.deletedAt))}` : "Deleted"}
+          {props.busy ? props.busy : props.shard.deletedAt ? `Deleted ${dateOf(new Date(props.shard.deletedAt))}` : "Deleted"}
         </Text>
+        <If when={props.busy ? null : props.error}>{(m) => <Text class="text-xs text-destructive">{m()}</Text>}</If>
       </View>
       <Dropdown
         open={open()}

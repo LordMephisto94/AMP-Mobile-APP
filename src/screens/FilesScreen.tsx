@@ -329,12 +329,14 @@ export function FilesScreen(props: { serverId: string; id: string; title: string
 
         <If when={upload()}>
           {(u) => (
-            <View class="gap-1.5 border-b border-white/10 bg-card/80 px-4 py-2.5">
-              <Text class="text-xs text-foreground">
-                Uploading {u().name} · {formatBytes(u().loaded)} of {formatBytes(u().total)}
-              </Text>
-              <View class="h-1.5 overflow-hidden rounded-full bg-white/10">
-                <View class="h-full rounded-full bg-linear-to-r from-hero-from to-hero-to" style={{ width: percent() }} />
+            <View class="border-b border-white/10 bg-card/80 py-2.5">
+              <View class="w-full max-w-4xl gap-1.5 self-center px-4">
+                <Text class="text-xs text-foreground">
+                  Uploading {u().name} · {formatBytes(u().loaded)} of {formatBytes(u().total)}
+                </Text>
+                <View class="h-1.5 overflow-hidden rounded-full bg-white/10">
+                  <View class="h-full rounded-full bg-linear-to-r from-hero-from to-hero-to" style={{ width: percent() }} />
+                </View>
               </View>
             </View>
           )}

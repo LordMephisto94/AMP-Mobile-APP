@@ -1,8 +1,8 @@
 import { signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
 import {
-  type CountryUsage,
-  countryCode,
+  type CountryRow,
+  countryRows,
   duration,
   type GameUsage,
   type ServerUsage,
@@ -52,6 +52,7 @@ export function AnalyticsScreen(props: { serverId: string; shardId?: string; tit
   const refreshing = signal(false);
   const query = signal("");
   const matches = signal<UserMatch[] | null>(null);
+  const matchProfiles = signal<ProfilesAnswer | null>(null);
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
   let loadId = 0;
 
@@ -122,7 +123,14 @@ export function AnalyticsScreen(props: { serverId: string; shardId?: string; tit
       try {
         const result = await searchUsers(clientFor(props.serverId), q);
         if (query().trim() !== q) return;
-        matches.set(props.shardId ? result.users.filter((u) => u.shards.includes(props.shardId!)) : result.users);
+        const found = props.shardId ? result.users.filter((u) => u.shards.includes(props.shardId!)) : result.users;
+        matches.set(found);
+        // Names and pictures for the results; the search works without them.
+        if (found.length && !result.isDemo) {
+          getProfiles(clientFor(props.serverId), found.map((u) => u.userKey))
+            .then((p) => query().trim() === q && matchProfiles.set(p))
+            .catch(() => {});
+        }
       } catch (e) {
         matches.set([]);
         await fail(e);
@@ -143,6 +151,7 @@ export function AnalyticsScreen(props: { serverId: string; shardId?: string; tit
   const steamHash = (key: string) => profiles()?.steam?.[key]?.avatarHash ?? null;
   // The profile's name first, as on the player's own page.
   const topName = (u: TopUser) => profileName(profiles(), u.userKey) ?? u.displayName;
+  const matchName = (u: UserMatch) => profileName(matchProfiles(), u.userKey) ?? u.displayName;
   const ruleText = () => {
     const r = s()?.rule;
     return r ? `${num(r.visits)}+ visits in ${num(r.days)} days` : undefined;
@@ -222,7 +231,8 @@ export function AnalyticsScreen(props: { serverId: string; shardId?: string; tit
               areaClass="fill-emerald-400/15"
               dotClass="size-2.5 rounded-full border-2 border-background bg-emerald-400"
             />
-            <If when={s()!.busiest || s()!.quietest}>
+            {/* With nobody on all period, no moment is busiest or quietest. */}
+            <If when={(s()!.busiest?.users ?? 0) > 0}>
               <View class="flex-row gap-3">
                 <If when={s()!.busiest}>
                   {(b) => (
@@ -308,12 +318,12 @@ export function AnalyticsScreen(props: { serverId: string; shardId?: string; tit
                             <View
                               role="button"
                               testID={`match-${u().displayName ?? u().userKey}`}
-                              onPress={() => openPlayer(u().userKey, u().displayName)}
+                              onPress={() => openPlayer(u().userKey, matchName(u()))}
                               class="flex-row items-center gap-3 rounded-lg py-1 active:bg-accent"
                             >
-                              <Avatar client={client()} name={u().displayName ?? "?"} />
+                              <Avatar client={client()} hash={matchProfiles()?.steam?.[u().userKey]?.avatarHash} name={matchName(u()) ?? "?"} />
                               <View class="flex-1">
-                                <PrivText class="line-clamp-1 text-sm font-semibold text-card-foreground" text={priv(u().displayName ?? u().userId ?? "Unnamed player")} />
+                                <PrivText class="line-clamp-1 text-sm font-semibold text-card-foreground" text={priv(matchName(u()) ?? u().userId ?? "Unnamed player")} />
                                 <Text class="text-xs text-muted-foreground">{`Last seen ${ago(u().lastSeen)}`}</Text>
                               </View>
                               <Icon name="chevron-right" size={18} tone="muted" />
@@ -331,11 +341,11 @@ export function AnalyticsScreen(props: { serverId: string; shardId?: string; tit
                   <If when={s()!.countries.length === 0}>
                     <Text class="text-sm text-muted-foreground">No sessions in this period.</Text>
                   </If>
-                  <Each of={s()!.countries.slice(0, 8)} key={(c: CountryUsage) => c.country}>
+                  <Each of={countryRows(s()!.countries).slice(0, 8)} key={(c: CountryRow) => c.label}>
                     {(c) => (
                       <ShareRow
                         country={c().country}
-                        label={countryCode(c().country) ?? "Unknown"}
+                        label={c().label}
                         detail={`${c().sessions} session${c().sessions === 1 ? "" : "s"}${c().users != null ? ` · ${c().users} players` : ""}`}
                         value={duration(c().minutes)}
                         percent={c().minutesPercent}

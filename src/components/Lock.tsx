@@ -140,7 +140,7 @@ function LockScreen() {
         if (result.deviceLost) {
           await confirm({
             title: "Saved sign-ins cleared",
-            message: "They were locked to a phone key that's no longer here (a reset, or a copy from another phone). Sign in to your servers again.",
+            message: "They were locked to a device key that's no longer here (a reset, or a copy from another device). Sign in to your servers again.",
             icon: "key",
             cancelLabel: null,
             actions: [{ id: "ok", label: "OK", tone: "primary" }],
@@ -182,7 +182,7 @@ function LockScreen() {
             {canBiometricUnlock()
               ? "Use your fingerprint or face, or enter your PIN."
               : canQuickUnlock()
-                ? "Enter your PIN, or unlock your phone and come straight back."
+                ? "Enter your PIN, or unlock your device and come straight back."
                 : "Enter your PIN to open your saved servers."}
           </Text>
         </View>

@@ -119,15 +119,15 @@ export function SecurityScreen() {
             <Text class="text-sm text-muted-foreground">
               {hasPin()
                 ? bound()
-                  ? `Saved sign-ins (${kept()}) are encrypted with AES-256 and locked to this phone's secure hardware: they need your PIN${
-                      biometricOn() ? " or your fingerprint or face" : quickUnlockOn() ? " or a phone unlock in the last minute" : ""
+                  ? `Saved sign-ins (${kept()}) are encrypted with AES-256 and locked to this device's secure hardware: they need your PIN${
+                      biometricOn() ? " or your fingerprint or face" : quickUnlockOn() ? " or a device unlock in the last minute" : ""
                     }, and can't be opened on any other device. Ten wrong PINs erase them.`
                   : `Saved sign-ins (${kept()}) are encrypted with AES-256 under a key made from your PIN. The PIN itself is never stored. Ten wrong PINs erase them.`
                 : "Without a PIN, nothing is kept: you sign in again each time the app starts. Set one to stay signed in."}
             </Text>
             <If when={hasPin() && !bound() && keyStoreRefused()}>
               <Text testID="keystore-refused" class="text-sm text-warning">
-                This phone's key store refused the vault key, so saved sign-ins rely on the PIN alone. Choose a PIN of 8 digits or more.
+                This device's key store refused the vault key, so saved sign-ins rely on the PIN alone. Choose a PIN of 8 digits or more.
               </Text>
             </If>
             <If
@@ -157,11 +157,11 @@ export function SecurityScreen() {
                     {biometricOn()
                       ? "The app asks for your fingerprint or face when it opens. The PIN always works too."
                       : bio() === "notEnrolled"
-                        ? "Add a fingerprint or face in your phone's settings first."
+                        ? "Add a fingerprint or face in your device's settings first."
                         : bio() === "notBound"
-                          ? "Unlock the app with your PIN once more first, so the saved sign-ins move to this phone's secure hardware."
+                          ? "Unlock the app with your PIN once more first, so the saved sign-ins move to this device's secure hardware."
                           : `Open the app with your fingerprint or face instead of the PIN.${
-                              quickUnlockOn() ? " Without it, the app opens by itself for a minute after you unlock your phone." : ""
+                              quickUnlockOn() ? " Without it, the app opens by itself for a minute after you unlock your device." : ""
                             }`}
                   </Text>
                 </View>
@@ -189,8 +189,8 @@ export function SecurityScreen() {
                   <Text class="text-base font-semibold text-card-foreground">Quick unlock</Text>
                   <Text class="text-sm text-muted-foreground">
                     {quickUnlockOn()
-                      ? "For a minute after you unlock your phone, the app opens without its PIN. Anyone who knows your phone's PIN or pattern can open it that way."
-                      : "Off: the app always asks for its PIN. Turn it on to open straight away for a minute after you unlock your phone."}
+                      ? "For a minute after you unlock your device, the app opens without its PIN. Anyone who knows your device's PIN or pattern can open it that way."
+                      : "Off: the app always asks for its PIN. Turn it on to open straight away for a minute after you unlock your device."}
                   </Text>
                 </View>
                 <View

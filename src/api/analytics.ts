@@ -257,6 +257,38 @@ export function countryCode(country: string | null | undefined): string | null {
   return /^[A-Z]{2}$/.test(code) && code !== "XX" && code !== "ZZ" ? code : null;
 }
 
+export interface CountryRow extends CountryUsage {
+  label: string;
+}
+
+/**
+ * The countries as rows, most played first: Tor (Cloudflare's "T1") by name, and every code
+ * that names no country in one "Unknown" row. Merged rows give no player count, as one player
+ * may be in several.
+ */
+export function countryRows(countries: CountryUsage[]): CountryRow[] {
+  const rows = new Map<string, CountryRow>();
+  for (const c of countries) {
+    const tor = (c.country ?? "").trim().toUpperCase() === "T1";
+    const label = countryCode(c.country) ?? (tor ? "Tor" : "Unknown");
+    const row = rows.get(label);
+    rows.set(
+      label,
+      row
+        ? {
+            ...row,
+            sessions: row.sessions + c.sessions,
+            sessionsPercent: num(row.sessionsPercent) + num(c.sessionsPercent),
+            minutes: num(row.minutes) + num(c.minutes),
+            minutesPercent: num(row.minutesPercent) + num(c.minutesPercent),
+            users: null,
+          }
+        : { ...c, label },
+    );
+  }
+  return [...rows.values()].sort((a, b) => num(b.minutes) - num(a.minutes));
+}
+
 /** Minutes as a short duration: "45m", "3h 20m", "2d 4h". */
 export function duration(minutes: Decimal): string {
   const m = Math.round(num(minutes));

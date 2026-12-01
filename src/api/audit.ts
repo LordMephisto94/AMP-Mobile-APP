@@ -146,7 +146,7 @@ export function actorOf(event: AuditEvent, name: (n: string) => string = (n) => 
  * What an event acted on, for a line under its title: an instance by its name, "Address: 1.2.3.4",
  * "User: root", or just the type when its id is a long one that says nothing to a person. Under
  * "Hide personal details" an address, a user or an account is hidden, and IPs in any other id.
- * `text` is the panel's wording, for ids that are message keys ("agent.msg.updateStageFailed").
+ * `text` is the panel's wording, for ids that are message keys ("agent.msg.updateStageFailed", "spire.error.internal").
  */
 export function targetOf(e: AuditEvent, shardNames: Record<string, string>, text: Record<string, string> = {}): string | null {
   if (!e.targetId && !e.targetType) return null;
@@ -156,12 +156,12 @@ export function targetOf(e: AuditEvent, shardNames: Record<string, string>, text
   if (/^[0-9a-f-]{20,}$/i.test(e.targetId)) return e.targetType;
   // A message bus account's public key.
   if (/^[A-Z2-7]{50,}$/.test(e.targetId)) return e.targetType;
-  const message = /^agent\.msg\.(\w+)$/.exec(e.targetId);
+  const message = /^(?:agent\.msg|[a-z]+\.error)\.(\w+)$/.exec(e.targetId);
   if (message) {
     const wording = text[e.targetId];
     // Wording with a placeholder to fill in can't be: the key's own words instead.
     if (wording && !wording.includes("{")) return wording.replace(/''/g, "'");
-    const words = splitWords(message[1]);
+    const words = splitWords(e.targetId.startsWith("agent.msg.") ? message[1] : `${message[1]}Error`);
     return words.charAt(0).toUpperCase() + words.slice(1);
   }
   const personal = personalKey(e.targetType ?? "") || /session/i.test(e.targetType ?? "");

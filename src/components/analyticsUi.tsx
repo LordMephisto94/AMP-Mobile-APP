@@ -21,13 +21,15 @@ export function periodOf(id: PeriodId) {
 
 const two = (n: number) => String(n).padStart(2, "0");
 export const clockOf = (d: Date) => `${two(d.getHours())}:${two(d.getMinutes())}`;
-export const dayOf = (d: Date) => `${d.getDate()} ${MONTHS[d.getMonth()]}`;
-/** "15 Nov 2026", the same for every locale. */
-export const dateOf = (d: Date) => `${dayOf(d)} ${d.getFullYear()}`;
+const dayMonth = (d: Date) => `${d.getDate()} ${MONTHS[d.getMonth()]}`;
+/** "15 Nov 2026", the same for every locale; a dash for a date that can't be read. */
+export const dateOf = (d: Date) => (Number.isNaN(d.getTime()) ? "–" : `${dayMonth(d)} ${d.getFullYear()}`);
+/** "15 Nov", with the year when it isn't this one. */
+export const dayOf = (d: Date) => (d.getFullYear() === new Date().getFullYear() ? dayMonth(d) : dateOf(d));
 /** "Sat 15 Nov, 20:00". */
 export const momentOf = (d: Date) => `${DAYS[d.getDay()]} ${dayOf(d)}, ${clockOf(d)}`;
 
-/** When something last happened, roughly: "just now", "5 min ago", "3 h ago", "12 Nov". */
+/** When something last happened, roughly: "just now", "5 min ago", "3 h ago", "12 Nov" (with the year when it isn't this one). */
 export function ago(iso: string | null | undefined): string {
   if (!iso) return "–";
   const t = Date.parse(iso);

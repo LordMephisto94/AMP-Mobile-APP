@@ -4,9 +4,9 @@ import { sizeUnits, speedUnits } from "./src/state/prefs";
 import { parseServerList, validatePin } from "./src/state/servers";
 import { deriveKey, fromB64, unseal } from "./src/state/vaultCrypto";
 import { connectionProblem, isTailscaleHost, normalizeServerUrl, plainHttpRisk } from "./src/api/client";
-import { countryCode, profileName } from "./src/api/analytics";
+import { countryCode, countryRows, profileName, type CountryUsage } from "./src/api/analytics";
 import { type AuditEvent, targetOf } from "./src/api/audit";
-import { dateOf } from "./src/components/analyticsUi";
+import { ago, dateOf, dayOf } from "./src/components/analyticsUi";
 import { splitCategory } from "./src/api/manage";
 import { statusLabel } from "./src/api/schedules";
 import { safeHttpsUrl } from "./src/lib/links";
@@ -2099,7 +2099,7 @@ test("on a phone with a key store, the vault is bound to it and opens on a recen
   // Quick unlock is off until it's asked for, however recently the phone was unlocked...
   await openSecurity(app);
   await app.waitFor("text:App PIN");
-  expect(app.texts().some((t) => t.includes("locked to this phone's secure hardware"))).toBe(true);
+  expect(app.texts().some((t) => t.includes("locked to this device's secure hardware"))).toBe(true);
   expect(JSON.parse(app.storage()["amp.vault"]!).quickWrap).toBeUndefined();
   // ...and the switch in Security gives the vault its quick way in.
   await app.press("quick-toggle");
@@ -2257,7 +2257,7 @@ test("a fingerprint added to the phone turns fingerprint unlock off, and the PIN
 
   const app = await open("./App.tsx", { storage: saved, network: unlockedHome, host: fakeDeviceKeys({ recent: false, keys, finger: "invalid" }) });
   await app.waitFor("text:AMP Mobile is locked");
-  await app.waitFor("text:Fingerprint unlock turned off because the phone's fingerprints or face changed. Enter your PIN, then turn it on again in Security.");
+  await app.waitFor("text:Fingerprint unlock turned off because the device's fingerprints or face changed. Enter your PIN, then turn it on again in Security.");
   expect(JSON.parse(app.storage()["amp.vault"]!).bioWrap).toBeUndefined();
   expect(app.count("lock-biometric")).toBe(0);
   await enterPin(app, "135790");
@@ -2305,7 +2305,7 @@ test("a key store that doesn't answer never erases the vault", async () => {
   });
   await app.waitFor("text:AMP Mobile is locked");
   await enterPin(app, "135790");
-  await app.waitFor("text:The phone's key store didn't answer. Try again.");
+  await app.waitFor("text:The device's key store didn't answer. Try again.");
   expect(app.storage()["amp.vault"]).toBe(saved["amp.vault"]);
 });
 
@@ -2967,7 +2967,7 @@ test("a panel on a plain-HTTP Tailscale address signs in, and says how it's reac
   });
   await app.press("text:Add Server");
   await app.type("server", TS);
-  await app.waitFor("text:Plain HTTP over Tailscale: Tailscale encrypts the connection end to end. Your phone must be on the same tailnet.");
+  await app.waitFor("text:Plain HTTP over Tailscale: Tailscale encrypts the connection end to end. Your device must be on the same tailnet.");
   expect(app.shows("plain-http-warning")).toBe(false);
   await app.type("username", "admin");
   await app.type("password", "pw");
@@ -3414,7 +3414,7 @@ test("crash alerts: how often is chosen on the card, and only shows once a serve
   expect(app.texts().some((t) => t.startsWith("About every 15 minutes"))).toBe(true);
   await app.press("crash-often-1");
   await app.waitUntil(() => state.fast === 1);
-  await app.waitUntil(() => app.texts().some((t) => t.startsWith("Every minute while the phone is in use")));
+  await app.waitUntil(() => app.texts().some((t) => t.startsWith("Every minute while the device is in use")));
   await app.press("crash-often-0");
   await app.waitUntil(() => state.fast === 0);
 });
@@ -3424,6 +3424,7 @@ test("what an event acted on reads as words: message keys and bus account keys a
   expect(targetOf(event("Amp", "agent.msg.updateStageFailed"), {})).toBe("Update stage failed");
   expect(targetOf(event("Amp", "agent.msg.updateStageFailed"), {}, { "agent.msg.updateStageFailed": "Stage {n} failed" })).toBe("Update stage failed");
   expect(targetOf(event("Amp", "agent.msg.asleep"), {}, { "agent.msg.asleep": "It''s asleep." })).toBe("It's asleep.");
+  expect(targetOf(event("Amp", "spire.error.internal"), {})).toBe("Internal error");
   expect(targetOf(event("MessageBus", "A".repeat(56)), {})).toBe("MessageBus");
   expect(targetOf(event("Address", "panel.example.com"), {})).toContain("panel.example.com");
 });
@@ -3437,6 +3438,11 @@ test("a country nobody knows isn't shown as one", () => {
 
 test("dates name the month", () => {
   expect(dateOf(new Date(2026, 10, 9))).toBe("9 Nov 2026");
+  expect(dateOf(new Date("not a date"))).toBe("–");
+  // The year only when it isn't this one.
+  expect(dayOf(new Date(new Date().getFullYear(), 0, 2))).toBe("2 Jan");
+  expect(dayOf(new Date(2019, 10, 9))).toBe("9 Nov 2019");
+  expect(ago(new Date(2019, 10, 9).toISOString())).toBe("9 Nov 2019");
 });
 
 test("a player AMP has no name for goes by their profile's", () => {
@@ -3466,4 +3472,100 @@ test("the top players list shows the profile's name when AMP has none", async ()
   await app.press("nav-analytics");
   await app.waitFor("text:Steve");
   expect(app.texts()).not.toContain("Unnamed player");
+});
+
+test("unknown countries share one row, and Tor keeps its name", () => {
+  const usage = (country: string, sessions: number, minutes: number | string) =>
+    ({ country, sessions, sessionsPercent: 10, minutes, minutesPercent: 10, users: 1 }) as CountryUsage;
+  const rows = countryRows([usage("au", 5, 100), usage("XX", 1, "30"), usage("T1", 1, 50), usage("", 2, 90)]);
+  expect(rows.map((r) => r.label)).toEqual(["Unknown", "AU", "Tor"]);
+  expect(rows[0].sessions).toBe(3);
+  expect(Number(rows[0].minutes)).toBe(120);
+  expect(rows[0].users).toBe(null);
+  expect(rows[1].users).toBe(1);
+});
+
+/** Analytics with the canned answers changed by `change`. */
+async function openAnalytics(change: (body: any, url: string) => void) {
+  const app = await openSignedIn({
+    network: {
+      [`POST ${SERVER}/api/Auth/renew`]: { body: { token: "tok-1", expiration: "2099-01-02T00:00:00Z" } },
+      [`GET ${SERVER}/api/Analytics/*`]: (request: Parameters<typeof analyticsRoute>[0]) => {
+        const answer = analyticsRoute(request) as { body: any };
+        change(answer.body, request.url);
+        return answer;
+      },
+      [`GET ${SERVER}/api/Shards*`]: shardsRoute,
+      [`GET ${SERVER}/assets/app-icons/*`]: { status: 404 },
+    },
+  });
+  await app.press("server-Home Lab");
+  await app.waitFor("main-menu");
+  await app.press("main-menu");
+  await app.press("nav-analytics");
+  await app.waitFor("text:TOP PLAYERS");
+  return app;
+}
+
+test("with nobody on all period, no moment is called busiest or quietest", async () => {
+  const quiet = { start: "2026-11-14T20:00:00Z", end: "", users: 0 };
+  const app = await openAnalytics((body) => body.topUsers && Object.assign(body, { busiest: quiet, quietest: quiet }));
+  expect(app.texts()).not.toContain("BUSIEST");
+  expect(app.texts()).not.toContain("QUIETEST");
+});
+
+test("a player found by search goes by their profile's name", async () => {
+  const app = await openAnalytics((body, url) => {
+    if (url.includes("/api/Analytics/users")) body.users[0].displayName = null;
+    if (body.steam) body.steam["k-alex"] = { ...body.steam["k-steve"], personaName: "Alexandra" };
+  });
+  await app.type("player-search", "765");
+  await app.waitFor("text:Alexandra");
+  expect(app.texts()).not.toContain("7657");
+});
+
+/** Home Lab's instances with one deleted, whose purge answers `purge` and which stays in the list. */
+async function openDeleted(purge: () => { status: number; body?: unknown }, stateError: () => string | null) {
+  const app = await openSignedIn({
+    network: {
+      [`POST ${SERVER}/api/Auth/renew`]: { body: { token: "tok-1", expiration: "2099-01-02T00:00:00Z" } },
+      [`POST ${SERVER}/api/Shards/c3/purge`]: purge,
+      [`GET ${SERVER}/api/Shards/c3/state`]: () => ({ body: { shardId: "c3", status: 0, isStopped: true, lastErrorMessage: stateError() } }),
+      [`GET ${SERVER}/api/Shards?includeDeleted=true`]: { body: [{ id: "c3", displayName: "Scrap", templateSlug: "terraria", deleted: true, deletedAt: "2026-11-11T00:00:00Z" }] },
+      [`GET ${SERVER}/assets/app-icons/*`]: { status: 404 },
+    },
+  });
+  await app.press("server-Home Lab");
+  await app.waitFor("recently-deleted");
+  await app.press("recently-deleted");
+  await app.press("more-deleted-Scrap");
+  await app.press("menu-purge");
+  await app.waitFor("text:Permanently delete Scrap?");
+  await app.press("confirm-purge");
+  return app;
+}
+
+test("a purge AMP accepted but couldn't carry out says why, and an older error isn't taken for it", async () => {
+  let purged = false;
+  let looks = 0;
+  const app = await openDeleted(
+    () => ((purged = true), { status: 202 }),
+    // The old error stays for the first look after the purge.
+    () => (purged && ++looks > 1 ? "The shard's files could not be deleted." : "An old crash."),
+  );
+  await app.waitFor("text:Deleting forever…");
+  await app.waitFor("text:Not deleted: The shard's files could not be deleted.", { timeout: 10_000 });
+  expect(app.texts()).not.toContain("Not deleted: An old crash.");
+  expect(app.texts()).toContain("Scrap");
+});
+
+test("a purge AMP refuses says why on its row, and can be tried again", async () => {
+  let calls = 0;
+  const app = await openDeleted(() => (calls++, { status: 409, body: { detail: "An unexpected error occurred on the spire." } }), () => null);
+  await app.waitFor("text:Not deleted: An unexpected error occurred on the spire.");
+  expect(app.texts()).not.toContain("Unreachable"); // the server is fine
+  await app.press("more-deleted-Scrap");
+  await app.press("menu-purge");
+  await app.press("confirm-purge");
+  await app.waitUntil(() => calls === 2);
 });
