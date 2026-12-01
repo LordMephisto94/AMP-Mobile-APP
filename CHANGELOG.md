@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.5.4
+
+- Recently deleted: "Delete forever" is followed until AMP has really removed the instance. While it runs the row says
+  "Deleting forever…"; if AMP refuses or fails, the reason shows on that row (a failed restore's too) instead of
+  vanishing from the top of the page.
+- Tablets and wide screens: Username and Password sit side by side, so Add Server's button fits a tablet held
+  sideways; the Files toolbar and upload bar line up with the list; a dark panel behind the home page's footer keeps
+  it readable over the artwork.
+- Analytics: players go by their Steam or Minecraft name in Top players and in search (with their picture); unknown
+  countries share one row, and Tor keeps its name; Busiest and Quietest are hidden when nobody played.
+- Activity and Overview: message keys (`agent.msg.…`, `spire.error.…`) read as words, and a message bus account's long
+  key is no longer shown.
+- Dates read "9 Nov 2026" everywhere rather than by locale, and short ones carry the year when it isn't this one.
+- "Device" rather than "phone" in the app's text.
+
 ## 0.5.3
 
 - Crash alerts no longer fire when AMP renews an instance's message bus credential. The agent reconnecting could
