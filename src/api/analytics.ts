@@ -182,6 +182,11 @@ export interface ProfilesAnswer {
   isDemo?: boolean;
 }
 
+/** The name on a player's Steam or Minecraft profile; null when there's none. */
+export function profileName(profiles: ProfilesAnswer | null, userKey: string): string | null {
+  return profiles?.steam?.[userKey]?.personaName || profiles?.minecraft?.[userKey]?.name || null;
+}
+
 export interface Period {
   from: Date;
   to: Date;
@@ -246,10 +251,10 @@ export async function avatarUrl(client: AmpClient, hash: string): Promise<string
 
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 
-/** A country's ISO 3166-1 alpha-2 code, upper case ("gb" → "GB"); null when it isn't one. */
+/** A country's ISO 3166-1 alpha-2 code, upper case ("gb" → "GB"); null when it isn't one, or is a stand-in for unknown. */
 export function countryCode(country: string | null | undefined): string | null {
   const code = (country ?? "").trim().toUpperCase();
-  return /^[A-Z]{2}$/.test(code) ? code : null;
+  return /^[A-Z]{2}$/.test(code) && code !== "XX" && code !== "ZZ" ? code : null;
 }
 
 /** Minutes as a short duration: "45m", "3h 20m", "2d 4h". */

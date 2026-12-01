@@ -163,7 +163,7 @@ export function OverviewScreen(props: { serverId: string }) {
                   <Each of={activity() ?? []} key={(f: AuditRootItem) => f.correlationId}>
                     {(flow) => {
                       const e = () => flow().root;
-                      const target = () => targetOf(e(), shardNames());
+                      const target = () => targetOf(e(), shardNames(), text());
                       return (
                         <View role="button" onPress={showActivity} class="gap-0.5 border-b border-white/5 px-4 py-3 active:bg-accent">
                           <View class="flex-row items-start gap-3">

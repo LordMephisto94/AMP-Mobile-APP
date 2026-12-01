@@ -22,6 +22,8 @@ export function periodOf(id: PeriodId) {
 const two = (n: number) => String(n).padStart(2, "0");
 export const clockOf = (d: Date) => `${two(d.getHours())}:${two(d.getMinutes())}`;
 export const dayOf = (d: Date) => `${d.getDate()} ${MONTHS[d.getMonth()]}`;
+/** "15 Nov 2026", the same for every locale. */
+export const dateOf = (d: Date) => `${dayOf(d)} ${d.getFullYear()}`;
 /** "Sat 15 Nov, 20:00". */
 export const momentOf = (d: Date) => `${DAYS[d.getDay()]} ${dayOf(d)}, ${clockOf(d)}`;
 

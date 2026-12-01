@@ -27,6 +27,7 @@ import { confirm } from "../components/Confirm";
 import { Dropdown, type DropdownItem, MoreButton } from "../components/Dropdown";
 import { Prompt, type PromptRequest } from "../components/Prompt";
 import { AppPage, ErrorText } from "../components/ui";
+import { dateOf } from "../components/analyticsUi";
 import { nav } from "../state/nav";
 import { clientFor, locked } from "../state/servers";
 import { sessionRejected } from "../lib/session";
@@ -38,7 +39,7 @@ const checkName = nameProblem;
 function when(iso: string | undefined): string {
   if (!iso) return "";
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString();
+  return Number.isNaN(d.getTime()) ? "" : dateOf(d);
 }
 
 function summary(result: ExtractResult): string {
@@ -313,14 +314,17 @@ export function FilesScreen(props: { serverId: string; id: string; title: string
     <AppPage title={`${props.title} files`} subtitle={`/${props.path}`}>
       <View class="flex-1 bg-background">
         <Backdrop dim="strong" />
-        <View class="gap-2 border-b border-white/10 bg-card/70 px-4 py-2.5">
-          <Text class="font-mono text-xs text-muted-foreground" testID="files-path">{`/${props.path}`}</Text>
-          <View class="flex-row flex-wrap items-center gap-2">
-            <ToolButton testID="new-folder" icon="plus" label="Folder" onPress={newFolder} />
-            <ToolButton testID="new-file" icon="plus" label="File" onPress={newFile} />
-            <ToolButton testID="upload" icon="upload" label="Upload" onPress={pickAndUpload} disabled={upload() !== null} />
+        <View class="border-b border-white/10 bg-card/70 py-2.5">
+          {/* As wide as the list below, so the two line up on wide screens. */}
+          <View class="w-full max-w-4xl gap-2 self-center px-4">
+            <Text class="font-mono text-xs text-muted-foreground" testID="files-path">{`/${props.path}`}</Text>
+            <View class="flex-row flex-wrap items-center gap-2">
+              <ToolButton testID="new-folder" icon="plus" label="Folder" onPress={newFolder} />
+              <ToolButton testID="new-file" icon="plus" label="File" onPress={newFile} />
+              <ToolButton testID="upload" icon="upload" label="Upload" onPress={pickAndUpload} disabled={upload() !== null} />
+            </View>
+            <Text class="text-[10px] text-muted-foreground">Uploads up to 512 MB per file. Larger files: use SFTP or the web panel.</Text>
           </View>
-          <Text class="text-[10px] text-muted-foreground">Uploads up to 512 MB per file. Larger files: use SFTP or the web panel.</Text>
         </View>
 
         <If when={upload()}>

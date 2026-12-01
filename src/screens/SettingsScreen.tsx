@@ -23,7 +23,7 @@ import {
   type SettingsManifest,
   type UpdateStatus,
 } from "../api/settings";
-import { ago } from "../components/analyticsUi";
+import { ago, dateOf } from "../components/analyticsUi";
 import { Screen } from "../components/backdrop";
 import { confirm } from "../components/Confirm";
 import { MainMenu } from "../components/MainMenu";
@@ -410,7 +410,7 @@ export function SettingsScreen(props: { serverId: string }) {
                             <Pill label={x().standing} tone={x().standing === "Active" ? "success" : x().standing === "Grace" ? "warning" : "danger"} />
                           </View>
                           <Text class="text-xs text-muted-foreground">
-                            {[x().spireName, x().expires ? `expires ${new Date(x().expires!).toLocaleDateString()}` : "lifetime"].join(" · ")}
+                            {[x().spireName, x().expires ? `expires ${dateOf(new Date(x().expires!))}` : "lifetime"].join(" · ")}
                           </Text>
                         </View>
                       )}

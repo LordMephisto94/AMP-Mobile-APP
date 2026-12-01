@@ -146,7 +146,7 @@ export function ActivityScreen(props: { serverId: string }) {
     refreshing.set(false);
   };
 
-  const target = (e: AuditEvent) => targetOf(e, shardNames());
+  const target = (e: AuditEvent) => targetOf(e, shardNames(), text());
 
   return (
     <AppPage title="Activity" subtitle={server?.name ?? ""} right={<MainMenu serverId={props.serverId} current="activity" />}>

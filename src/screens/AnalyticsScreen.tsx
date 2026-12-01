@@ -2,6 +2,7 @@ import { signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
 import {
   type CountryUsage,
+  countryCode,
   duration,
   type GameUsage,
   type ServerUsage,
@@ -9,6 +10,7 @@ import {
   getProfiles,
   getSessionSummary,
   num,
+  profileName,
   type ProfilesAnswer,
   searchUsers,
   type SessionSummary,
@@ -82,7 +84,7 @@ export function AnalyticsScreen(props: { serverId: string; shardId?: string; tit
       if (id !== loadId) return;
       summary.set(result);
       error.set(null);
-      // Pictures for the top players; analytics works without them.
+      // Names and pictures for the top players; analytics works without them.
       const keys = result.topUsers.map((u) => u.userKey);
       if (keys.length && !result.isDemo) {
         getProfiles(c, keys)
@@ -139,6 +141,8 @@ export function AnalyticsScreen(props: { serverId: string; shardId?: string; tit
   const activity = () => (s()?.activity ?? []).map((b) => ({ t: Date.parse(b.start), value: b.users }));
   const peak = () => Math.max(0, ...(s()?.activity ?? []).map((b) => b.users));
   const steamHash = (key: string) => profiles()?.steam?.[key]?.avatarHash ?? null;
+  // The profile's name first, as on the player's own page.
+  const topName = (u: TopUser) => profileName(profiles(), u.userKey) ?? u.displayName;
   const ruleText = () => {
     const r = s()?.rule;
     return r ? `${num(r.visits)}+ visits in ${num(r.days)} days` : undefined;
@@ -268,13 +272,13 @@ export function AnalyticsScreen(props: { serverId: string; shardId?: string; tit
                             <View
                               role="button"
                               testID={`player-${u().displayName ?? u().userKey}`}
-                              onPress={() => openPlayer(u().userKey, u().displayName)}
+                              onPress={() => openPlayer(u().userKey, topName(u()))}
                               class="flex-row items-center gap-3 rounded-lg py-1 active:bg-accent"
                             >
-                              <Avatar client={client()} hash={steamHash(u().userKey)} name={u().displayName ?? "?"} />
+                              <Avatar client={client()} hash={steamHash(u().userKey)} name={topName(u()) ?? "?"} />
                               <View class="flex-1">
                                 <View class="flex-row items-center gap-1.5">
-                                  <PrivText class="line-clamp-1 text-sm font-semibold text-card-foreground" text={priv(u().displayName ?? "Unnamed player")} />
+                                  <PrivText class="line-clamp-1 text-sm font-semibold text-card-foreground" text={priv(topName(u()) ?? "Unnamed player")} />
                                   <If when={u().online}>
                                     <View class="h-2 w-2 rounded-full bg-success" />
                                   </If>
@@ -331,7 +335,7 @@ export function AnalyticsScreen(props: { serverId: string; shardId?: string; tit
                     {(c) => (
                       <ShareRow
                         country={c().country}
-                        label={c().country ? c().country.toUpperCase() : "Unknown"}
+                        label={countryCode(c().country) ?? "Unknown"}
                         detail={`${c().sessions} session${c().sessions === 1 ? "" : "s"}${c().users != null ? ` · ${c().users} players` : ""}`}
                         value={duration(c().minutes)}
                         percent={c().minutesPercent}

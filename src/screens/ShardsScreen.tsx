@@ -20,6 +20,7 @@ import { powerItems } from "../components/powerMenu";
 import { confirm } from "../components/Confirm";
 import { AppPage, ErrorText, Pill, PrimaryButton, SecondaryButton } from "../components/ui";
 import { poll } from "../lib/poll";
+import { dateOf } from "../components/analyticsUi";
 import { nav } from "../state/nav";
 import { clientFor, locked, serverById } from "../state/servers";
 import { sessionRejected } from "../lib/session";
@@ -384,7 +385,7 @@ function DeletedRow(props: { shard: DeployedShard; busy: boolean; onRestore: () 
       <View class="flex-1">
         <Text class="text-base font-semibold text-card-foreground">{name()}</Text>
         <Text class="text-xs text-muted-foreground">
-          {props.busy ? "Working…" : props.shard.deletedAt ? `Deleted ${new Date(props.shard.deletedAt).toLocaleDateString()}` : "Deleted"}
+          {props.busy ? "Working…" : props.shard.deletedAt ? `Deleted ${dateOf(new Date(props.shard.deletedAt))}` : "Deleted"}
         </Text>
       </View>
       <Dropdown

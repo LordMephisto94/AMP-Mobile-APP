@@ -4,6 +4,9 @@ import { sizeUnits, speedUnits } from "./src/state/prefs";
 import { parseServerList, validatePin } from "./src/state/servers";
 import { deriveKey, fromB64, unseal } from "./src/state/vaultCrypto";
 import { connectionProblem, isTailscaleHost, normalizeServerUrl, plainHttpRisk } from "./src/api/client";
+import { countryCode, profileName } from "./src/api/analytics";
+import { type AuditEvent, targetOf } from "./src/api/audit";
+import { dateOf } from "./src/components/analyticsUi";
 import { splitCategory } from "./src/api/manage";
 import { statusLabel } from "./src/api/schedules";
 import { safeHttpsUrl } from "./src/lib/links";
@@ -3414,4 +3417,53 @@ test("crash alerts: how often is chosen on the card, and only shows once a serve
   await app.waitUntil(() => app.texts().some((t) => t.startsWith("Every minute while the phone is in use")));
   await app.press("crash-often-0");
   await app.waitUntil(() => state.fast === 0);
+});
+
+test("what an event acted on reads as words: message keys and bus account keys are never shown raw", () => {
+  const event = (targetType: string, targetId: string) => ({ targetType, targetId }) as AuditEvent;
+  expect(targetOf(event("Amp", "agent.msg.updateStageFailed"), {})).toBe("Update stage failed");
+  expect(targetOf(event("Amp", "agent.msg.updateStageFailed"), {}, { "agent.msg.updateStageFailed": "Stage {n} failed" })).toBe("Update stage failed");
+  expect(targetOf(event("Amp", "agent.msg.asleep"), {}, { "agent.msg.asleep": "It''s asleep." })).toBe("It's asleep.");
+  expect(targetOf(event("MessageBus", "A".repeat(56)), {})).toBe("MessageBus");
+  expect(targetOf(event("Address", "panel.example.com"), {})).toContain("panel.example.com");
+});
+
+test("a country nobody knows isn't shown as one", () => {
+  expect(countryCode("au")).toBe("AU");
+  expect(countryCode("XX")).toBe(null);
+  expect(countryCode("zz")).toBe(null);
+  expect(countryCode("xk")).toBe("XK"); // Kosovo
+});
+
+test("dates name the month", () => {
+  expect(dateOf(new Date(2026, 10, 9))).toBe("9 Nov 2026");
+});
+
+test("a player AMP has no name for goes by their profile's", () => {
+  const profiles = { state: "complete", steam: { k1: { personaName: "Steve" } }, minecraft: { k2: { name: "Alex" } } } as unknown as Parameters<typeof profileName>[0];
+  expect(profileName(profiles, "k1")).toBe("Steve");
+  expect(profileName(profiles, "k2")).toBe("Alex");
+  expect(profileName(profiles, "k3")).toBe(null);
+  expect(profileName(null, "k1")).toBe(null);
+});
+
+test("the top players list shows the profile's name when AMP has none", async () => {
+  const app = await openSignedIn({
+    network: {
+      [`POST ${SERVER}/api/Auth/renew`]: { body: { token: "tok-1", expiration: "2099-01-02T00:00:00Z" } },
+      [`GET ${SERVER}/api/Analytics/*`]: (request: Parameters<typeof analyticsRoute>[0]) => {
+        const answer = analyticsRoute(request) as { body: { topUsers?: { displayName: string | null }[] } };
+        for (const u of answer.body.topUsers ?? []) u.displayName = null;
+        return answer;
+      },
+      [`GET ${SERVER}/api/Shards*`]: shardsRoute,
+      [`GET ${SERVER}/assets/app-icons/*`]: { status: 404 },
+    },
+  });
+  await app.press("server-Home Lab");
+  await app.waitFor("main-menu");
+  await app.press("main-menu");
+  await app.press("nav-analytics");
+  await app.waitFor("text:Steve");
+  expect(app.texts()).not.toContain("Unnamed player");
 });

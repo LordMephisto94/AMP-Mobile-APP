@@ -1,7 +1,7 @@
 import { type JSX, signal, Text, View } from "nsh";
 import { type Invite, listInvites, listRoles, listUsers, rearmInvite, revokeInvite, type Role, type User } from "../api/access";
 import { AmpError } from "../api/client";
-import { ago } from "../components/analyticsUi";
+import { ago, dateOf } from "../components/analyticsUi";
 import { Screen } from "../components/backdrop";
 import { confirm } from "../components/Confirm";
 import { Dropdown, MoreButton } from "../components/Dropdown";
@@ -324,7 +324,7 @@ function InviteRow(props: { invite: Invite; roleName: (id: string) => string; on
       ? `accepted ${ago(inv().acceptedAt)}`
       : inv().status === "expired"
         ? `expired ${ago(inv().expiresAt)}`
-        : `expires ${new Date(inv().expiresAt).toLocaleDateString()}`;
+        : `expires ${dateOf(new Date(inv().expiresAt))}`;
   return (
     <View class="flex-row items-center gap-3 border-b border-white/5 px-4 py-3">
       <View class="flex-1 gap-1">
