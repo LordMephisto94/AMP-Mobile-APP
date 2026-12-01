@@ -1,8 +1,8 @@
 {
   "name": "AMP Mobile",
   "id": "com.meganet.AMP3App",
-  "version": "0.5.4",
-  "build": 28,
+  "version": "0.5.5",
+  "build": 29,
   "icon": "assets/icon.png",
   "theme": "theme.json",
   "appearance": "dark",

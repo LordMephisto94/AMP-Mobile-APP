@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.5
+
+- Analytics: player search also finds people by the name shown in Top players (their Steam or Minecraft name), which
+  AMP's own search doesn't know.
+- Overview: recent activity names deleted instances instead of saying "Shard".
+- Recently deleted: a failed "Delete forever" no longer claims nothing was deleted, because AMP can fail after removing
+  the files; "Not deleted" now means AMP refused outright. When AMP's latest disk scan finds none of an instance's
+  files, its row says so, and Restore asks first (also after a failed delete).
+
 ## 0.5.4
 
 - Recently deleted: "Delete forever" is followed until AMP has really removed the instance. While it runs the row says
