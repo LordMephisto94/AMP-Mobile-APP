@@ -100,7 +100,7 @@ export function AppSettingsScreen() {
 
           <Card title="Server list" icon="copy">
             <Text class="text-sm text-muted-foreground">
-              Carry your servers to another phone as text: names, addresses and user names. Passwords and sign-ins are never included.
+              Carry your servers to another device as text: names, addresses and user names. Passwords and sign-ins are never included.
             </Text>
             <View class="flex-row flex-wrap gap-2">
               <SecondaryButton testID="copy-servers" title="Copy list" onPress={copyList} disabled={servers().length === 0} />

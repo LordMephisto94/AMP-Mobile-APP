@@ -79,7 +79,7 @@ export function ServersScreen() {
               <PrimaryButton title="Add Server" icon="plus" onPress={() => nav.push({ name: "addServer" })} />
             </View>
 
-            <View class="mt-8 items-center gap-2 px-6">
+            <View testID="footer" class="mt-8 items-center gap-2.5 self-center rounded-(--radius) bg-background/85 px-6 py-3">
               <Text class="text-center text-xs leading-4 text-muted-foreground">
                 Unofficial app. Not made by or affiliated with CubeCoders, the makers of AMP.
               </Text>

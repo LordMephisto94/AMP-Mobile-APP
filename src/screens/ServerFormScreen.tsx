@@ -171,8 +171,15 @@ export function ServerFormScreen(props: { serverId?: string }) {
                 }
               />
             </If>
-            <Field testID="username" personal label="Username" value={username()} onChange={(v) => username.set(v)} />
-            <Field testID="password" label="Password" value={password()} onChange={(v) => password.set(v)} masked />
+            {/* Side by side on wide screens, so the submit button fits a tablet held sideways. */}
+            <View class="gap-4 md:flex-row">
+              <View class="md:flex-1">
+                <Field testID="username" personal label="Username" value={username()} onChange={(v) => username.set(v)} />
+              </View>
+              <View class="md:flex-1">
+                <Field testID="password" label="Password" value={password()} onChange={(v) => password.set(v)} masked />
+              </View>
+            </View>
             <Checkbox label="Stay signed in" checked={rememberMe()} onChange={(v) => rememberMe.set(v)} />
           </View>
 
